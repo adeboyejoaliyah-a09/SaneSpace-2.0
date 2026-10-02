@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { AUTH_COOKIE_NAME, createSessionToken } from '@/lib/auth'
 import { getUserProfile } from '@/lib/profileStore'
+import { getAppBaseUrl } from '@/app/api/auth/google/route'
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   try {
     const clientId = process.env.GOOGLE_CLIENT_ID
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET
-    const redirectUri = process.env.GOOGLE_REDIRECT_URI ?? new URL('/api/auth/google/callback', request.url).toString()
+    const redirectUri = process.env.GOOGLE_REDIRECT_URI ?? new URL('/api/auth/google/callback', getAppBaseUrl(request.url)).toString()
     if (!clientId || !clientSecret) throw new Error('Google OAuth is not configured')
 
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {

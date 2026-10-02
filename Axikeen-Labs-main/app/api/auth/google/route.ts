@@ -1,9 +1,40 @@
 import crypto from 'crypto'
 import { NextResponse } from 'next/server'
 
-function getAppBaseUrl() {
-  if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '')
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`.replace(/\/$/, '')
+export function getAppBaseUrl(requestUrl?: string) {
+  const configuredBaseUrls = [
+    process.env.APP_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.AUTH_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.RENDER_EXTERNAL_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+  ]
+    .filter((value): value is string => Boolean(value && value.trim()))
+    .map((value) => value.trim().replace(/\/$/, ''))
+
+  const productionBaseUrl = configuredBaseUrls.find((value) => {
+    try {
+      const hostname = new URL(value).hostname
+      return !hostname.includes('localhost') && !hostname.includes('127.0.0.1')
+    } catch {
+      return false
+    }
+  })
+
+  if (productionBaseUrl) return productionBaseUrl
+
+  if (requestUrl) {
+    try {
+      const origin = new URL(requestUrl).origin
+      if (!origin.includes('localhost') && !origin.includes('127.0.0.1')) return origin
+    } catch {}
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    return 'https://sanespace-2-0.onrender.com'
+  }
+
   return 'http://localhost:3000'
 }
 

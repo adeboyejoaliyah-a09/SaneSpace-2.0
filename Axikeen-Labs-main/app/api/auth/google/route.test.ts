@@ -13,12 +13,13 @@ describe('getAppBaseUrl', () => {
     vi.stubEnv('NODE_ENV', 'test')
   })
 
-  it('prefers Render production URL over localhost', () => {
+  it('prefers Render production URL over localhost and ignores localhost:10000', () => {
     vi.stubEnv('APP_URL', 'http://localhost:10000')
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost:10000')
     vi.stubEnv('RENDER_EXTERNAL_URL', 'https://sanespace-2-0.onrender.com')
 
     expect(getAppBaseUrl()).toBe('https://sanespace-2-0.onrender.com')
+    expect(new URL('/onboarding', getAppBaseUrl('https://localhost:10000/api/auth/google/callback')).toString()).toBe('https://sanespace-2-0.onrender.com/onboarding')
   })
 
   it('falls back to localhost for local development', () => {

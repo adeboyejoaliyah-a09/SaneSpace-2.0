@@ -62,7 +62,8 @@ export async function middleware(request: NextRequest) {
       ? ((await onboardingResponse.json().catch(() => null)) as { profile?: { onboardingComplete?: boolean } | null })
       : null
     if (onboardingData?.profile && onboardingData.profile.onboardingComplete === false) {
-      return NextResponse.redirect(new URL('/onboarding', request.url))
+      const baseUrl = new URL(request.url).origin
+      return NextResponse.redirect(new URL('/onboarding', baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1') ? 'http://localhost:3000' : baseUrl))
     }
   }
 

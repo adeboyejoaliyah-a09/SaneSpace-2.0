@@ -1,6 +1,15 @@
 import crypto from 'crypto'
 import { NextResponse } from 'next/server'
 
+function isLocalHost(value: string) {
+  try {
+    const hostname = new URL(value).hostname
+    return hostname.includes('localhost') || hostname.includes('127.0.0.1') || hostname.includes('[::1]')
+  } catch {
+    return true
+  }
+}
+
 export function getAppBaseUrl(requestUrl?: string) {
   const configuredBaseUrls = [
     process.env.APP_URL,
@@ -12,22 +21,15 @@ export function getAppBaseUrl(requestUrl?: string) {
   ]
     .filter((value): value is string => Boolean(value && value.trim()))
     .map((value) => value.trim().replace(/\/$/, ''))
+    .filter((value) => !isLocalHost(value))
 
-  const productionBaseUrl = configuredBaseUrls.find((value) => {
-    try {
-      const hostname = new URL(value).hostname
-      return !hostname.includes('localhost') && !hostname.includes('127.0.0.1')
-    } catch {
-      return false
-    }
-  })
-
+  const productionBaseUrl = configuredBaseUrls[0]
   if (productionBaseUrl) return productionBaseUrl
 
   if (requestUrl) {
     try {
       const origin = new URL(requestUrl).origin
-      if (!origin.includes('localhost') && !origin.includes('127.0.0.1')) return origin
+      if (!isLocalHost(origin)) return origin
     } catch {}
   }
 

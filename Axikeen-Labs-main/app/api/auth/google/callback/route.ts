@@ -70,7 +70,8 @@ export async function GET(request: NextRequest) {
     const token = createSessionToken(user)
 
     const profile = getUserProfile(user.id)
-    const redirectUrl = profile?.onboardingComplete ? new URL('/chat', request.url) : new URL('/onboarding', request.url)
+    const baseUrl = getAppBaseUrl(request.url)
+    const redirectUrl = profile?.onboardingComplete ? new URL('/chat', baseUrl) : new URL('/onboarding', baseUrl)
     const response = NextResponse.redirect(redirectUrl)
     response.cookies.set(AUTH_COOKIE_NAME, token, {
       httpOnly: true,

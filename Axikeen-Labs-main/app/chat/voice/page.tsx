@@ -415,7 +415,7 @@ export default function VoicePage() {
         restartRecognitionRef.current?.()
       }
     }
-  }, [firstName, languageProfile, playAssistantResponse, specialisation, started, stopRecognition])
+  }, [firstName, languageProfile, playAssistantResponse, specialisation, started, stopRecognition, transcript])
 
   const startRecognition = useCallback(() => {
     const Recognition = getSpeechRecognition()

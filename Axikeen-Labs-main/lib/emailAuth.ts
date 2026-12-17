@@ -200,9 +200,12 @@ export function getLatestOtpForUser(userId: string, purpose: 'email_verification
   | { id: string; userId: string; otpHash: string; expiresAt: string; attemptsLeft: number; used: number; cooldownUntil: string; createdAt: string }
   | null {
   ensureEmailAuthSchema()
+  const now = new Date().toISOString()
   const row = database.prepare(`
-    SELECT * FROM email_otp_codes WHERE user_id = ? AND purpose = ? ORDER BY created_at DESC LIMIT 1
-  `).get(userId, purpose) as Record<string, unknown> | undefined
+    SELECT * FROM email_otp_codes
+    WHERE user_id = ? AND purpose = ? AND used = 0 AND attempts_left > 0 AND expires_at > ?
+    ORDER BY created_at DESC LIMIT 1
+  `).get(userId, purpose, now) as Record<string, unknown> | undefined
 
   if (!row) return null
 
@@ -220,17 +223,31 @@ export function getLatestOtpForUser(userId: string, purpose: 'email_verification
 
 export function invalidatePreviousOtpsForUser(userId: string, purpose: 'email_verification' | 'password_reset' = 'email_verification') {
   ensureEmailAuthSchema()
-  database.prepare('UPDATE email_otp_codes SET used = 1, updated_at = ? WHERE user_id = ? AND purpose = ? AND used = 0').run(new Date().toISOString(), userId, purpose)
+  database.prepare('UPDATE email_otp_codes SET used = 1, attempts_left = 0, updated_at = ? WHERE user_id = ? AND purpose = ? AND used = 0').run(new Date().toISOString(), userId, purpose)
 }
 
 export function verifyOtpForUser(userId: string, code: string, purpose: 'email_verification' | 'password_reset' = 'email_verification'): { ok: boolean; reason?: 'invalid' | 'expired' | 'attempts_exhausted' | 'used' } {
   ensureEmailAuthSchema()
-  const current = getLatestOtpForUser(userId, purpose)
-  if (!current) return { ok: false, reason: 'invalid' }
-  if (current.used === 1) return { ok: false, reason: 'used' }
-  if (Date.now() > new Date(current.expiresAt).getTime()) return { ok: false, reason: 'expired' }
 
-  const inputHash = hashSha256(code)
+  const normalizedCode = typeof code === 'string' ? code.trim() : String(code ?? '')
+  if (!/^\d{6}$/.test(normalizedCode)) {
+    return { ok: false, reason: 'invalid' }
+  }
+
+  const current = getLatestOtpForUser(userId, purpose)
+  if (!current) {
+    const latestRow = database.prepare(`
+      SELECT * FROM email_otp_codes WHERE user_id = ? AND purpose = ? ORDER BY created_at DESC LIMIT 1
+    `).get(userId, purpose) as Record<string, unknown> | undefined
+
+    if (!latestRow) return { ok: false, reason: 'invalid' }
+    if (Number(latestRow.used ?? 0) === 1) return { ok: false, reason: 'used' }
+    if (new Date(String(latestRow.expires_at ?? '1970-01-01T00:00:00.000Z')).getTime() <= Date.now()) return { ok: false, reason: 'expired' }
+    if (Number(latestRow.attempts_left ?? 0) <= 0) return { ok: false, reason: 'attempts_exhausted' }
+    return { ok: false, reason: 'invalid' }
+  }
+
+  const inputHash = hashSha256(normalizedCode)
   if (inputHash !== current.otpHash) {
     const attemptsLeft = Math.max(0, current.attemptsLeft - 1)
     database.prepare('UPDATE email_otp_codes SET attempts_left = ?, updated_at = ? WHERE id = ?').run(attemptsLeft, new Date().toISOString(), current.id)
